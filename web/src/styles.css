@@ -50,6 +50,21 @@
 }
 
 * { box-sizing: border-box; }
+.ai-bulk, .ai-panel { border: 1px solid var(--hair); border-radius: var(--r-md); padding: 18px; background: var(--card); margin: 16px 0; }
+.ai-panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.ai-panel-head h3 { margin: 0; font-family: var(--font-display); }
+.ai-panel-head p { margin: 4px 0; color: var(--wing); }
+.ai-settings { margin-top: 14px; color: var(--wing); }
+.ai-settings summary { cursor: pointer; }
+.ai-settings .composer { margin-top: 12px; }
+.ai-settings p { font-size: 12px; }
+.ai-todo-option { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--wing); }
+.ai-ratings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.ai-ratings > div { display: flex; flex-direction: column; gap: 3px; }
+.ai-ratings small, .ai-ratings span, .ai-meta { color: var(--wing); font-size: 11px; }
+.ai-ratings strong { font-size: 14px; font-weight: 600; }
+.ai-warning { color: var(--stamp); }
+.ai-badge { display: block; color: var(--teal); font-size: 11px; font-weight: 500; margin-top: 3px; }
 html, body, #root { height: 100%; }
 
 body {

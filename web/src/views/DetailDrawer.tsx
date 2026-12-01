@@ -12,6 +12,7 @@ import {
 import { Drawer, Facts, SectionTitle } from '../components/Drawer';
 import { Monogram, Postmark, daysSince } from '../components/Pigeon';
 import { TagList } from '../components/Tag';
+import { AssessmentPanel } from '../components/Assessment';
 import { dueClass, markdown, money, relativeDay, today } from '../lib';
 
 export interface Selection {
@@ -79,7 +80,7 @@ export function DetailDrawer({ selection, onClose, onSelect, notify, refresh, ve
   if (selection.kind === 'company') {
     return <CompanyPanel company={record as CompanyDetail} onClose={onClose} onSelect={onSelect} notify={notify} reload={reload} />;
   }
-  return <NotePanel note={record as Note} onClose={onClose} onSelect={onSelect} />;
+  return <NotePanel note={record as Note} onClose={onClose} onSelect={onSelect} reload={reload} />;
 }
 
 // -------------------------------------------------------------------- deal
@@ -240,6 +241,7 @@ function PersonPanel({
       )}
 
       <PersonStageProgress person={person} notify={notify} reload={reload} />
+      <AssessmentPanel key={person.id} kind="person" id={person.id} assessment={person.assessment} stale={person.assessmentStale} reload={reload} />
       <ContactTodoComposer person={person} notify={notify} reload={reload} />
 
       <SectionTitle aside={String(person.deals.length)}>Deals</SectionTitle>
@@ -457,7 +459,7 @@ function CompanyPanel({
 
 // -------------------------------------------------------------------- note
 
-function NotePanel({ note, onClose, onSelect }: { note: Note; onClose: () => void; onSelect: (s: Selection) => void }) {
+function NotePanel({ note, onClose, onSelect, reload }: { note: Note; onClose: () => void; onSelect: (s: Selection) => void; reload: () => void }) {
   return (
     <Drawer kicker={note.type ?? 'Note'} title={note.title} onClose={onClose}>
       <Facts
@@ -475,6 +477,7 @@ function NotePanel({ note, onClose, onSelect }: { note: Note; onClose: () => voi
         ]}
       />
       <div className="note-body" dangerouslySetInnerHTML={{ __html: markdown(note.body ?? '') }} />
+      <AssessmentPanel key={note.id} kind="note" id={note.id} assessment={note.assessment} stale={note.assessmentStale} reload={reload} />
     </Drawer>
   );
 }
@@ -763,19 +766,30 @@ function NoteComposer({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [jevEnabled, setJevEnabled] = useState(false);
+  const [rateWithJev, setRateWithJev] = useState(true);
+  useEffect(() => { api.aiSettings().then((s) => setJevEnabled(s.configured)).catch(() => {}); }, []);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim() || busy) return;
     setBusy(true);
     try {
-      await api.createNote({
+      const note = await api.createNote({
         title: title.trim(),
         body: body.trim(),
         type: association.attendees?.length ? 'contact' : 'company',
         ...association,
       });
-      notify('Note added');
+      if (jevEnabled && rateWithJev) {
+        try {
+          await api.assess('note', note.id);
+          for (const id of association.attendees ?? []) await api.assess('person', id);
+          notify('Note saved and rated; linked people reassessed');
+        } catch (err) {
+          notify(`Note saved. Jev: ${(err as Error).message}`, true);
+        }
+      } else notify('Note added');
       setTitle('');
       setBody('');
       setOpen(false);
@@ -801,6 +815,7 @@ function NoteComposer({
         <span>Details</span>
         <textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="What happened, and what should happen next?" rows={5} />
       </label>
+      {jevEnabled && <label className="ai-todo-option"><input type="checkbox" checked={rateWithJev} disabled={busy} onChange={(event) => setRateWithJev(event.target.checked)} /> Rate with Jev and update linked people after saving</label>}
       <div className="composer-actions">
         <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Cancel</button>
         <button className="btn" disabled={busy}>{busy ? 'Saving\u2026' : 'Save note'}</button>

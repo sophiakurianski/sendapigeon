@@ -21,6 +21,7 @@ import {
   type ListFilter,
 } from '../core/query.js';
 import { exportBundle, exportTable, importRows, parseCsv, type ExportTable } from '../core/export.js';
+import { assess, aiStatus, createAssessmentTodo } from '../core/assessment.js';
 import { c, fail, heading, json, keyValues, money, ok, PIGEON, print, table } from './output.js';
 
 const program = new Command();
@@ -43,6 +44,16 @@ interface GlobalOpts {
 function globals(): GlobalOpts {
   return program.opts<GlobalOpts>();
 }
+
+const ai = program.command('ai').description('Jev sales assessments');
+ai.command('status').description('Show Jev availability and product context').action(() => run(() => { json(aiStatus(vault())); }));
+ai.command('assess <kind> <id>').description('Classify a person or rate a note with TypeSafe Jev')
+  .action((kind: string, id: string) => run(async () => {
+    if (kind !== 'person' && kind !== 'note') throw new VaultError('Choose person or note.', 'BAD_INPUT');
+    json(await assess(vault(), kind, id));
+  }));
+ai.command('todo <person>').description('Add the current Jev suggestion as a todo')
+  .action((person: string) => run(() => { json(createAssessmentTodo(vault(), person)); }));
 
 function asJson(): boolean {
   return Boolean(globals().json);

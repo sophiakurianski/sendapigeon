@@ -174,7 +174,7 @@ sets anything the flags do not cover. Dates accept `2026-09-01`, `today`,
 ### MCP
 
 ```bash
-pigeon mcp     # stdio MCP server, 35 tools over the same core
+pigeon mcp     # stdio MCP server over the same core
 ```
 
 Register it with any MCP client:
@@ -249,6 +249,55 @@ The JSON API is on the same port:
 
 Send `x-pigeon-actor: <name>` and your agent shows up by name in the log.
 
+## Jev sales assessments
+
+Use [TypeSafe AI’s Jev](https://docs.typesafe.ai/api) to classify contacts and
+rate conversation notes. Set `TYPESAFE_API_KEY` in the project’s `.env` file or
+the server environment (get a key from [TypeSafe](https://console.typesafe.ai)),
+then restart the server. The server, CLI and MCP load `.env` from the directory
+they are launched in; exported environment variables take precedence. The key
+stays on the server; it is never saved in the vault or sent to the browser.
+`TYPESAFE_MODEL` optionally overrides the default `jev-latest` model.
+
+In **People → Jev settings**, describe your product, ideal customer and fit
+criteria. Then click **Classify … people** to assess the current filtered list.
+The optional **Add suggested todos** checkbox creates follow-up or review tasks.
+Open a person to reassess or add their suggested todo individually. Assessments
+include buyer intent, product fit, conversation vibe, pursue/nurture/pass/review,
+and a next action, each with model confidence. Fit is a prospect-level signal,
+not proof of market-wide product-market fit. Missing context stays unknown.
+
+Open a note and choose **Rate conversation**. When Jev is configured, the note
+composer also offers **Rate with Jev and update linked people after saving**.
+The note is saved even if assessment fails; retry from the note or person panel.
+Notes created through CLI/MCP/API can be assessed explicitly afterward.
+
+Assessments send business profile fields, company context, linked deals, and up
+to 20 latest notes explicitly linked to the person to TypeSafe. Note assessments
+use that note and its attendees. Email, phone, and LinkedIn fields are omitted,
+but any personal details written in note bodies are included. Product context
+is stored per vault in `pigeon.json`; ratings live on the person record or in
+the note frontmatter. Changes to source evidence flag ratings as stale in the
+detail panel. No messages are sent and workflow stages are not moved.
+
+Suggestions below 65% action or pursuit confidence become review tasks.
+Pass/do-not-contact results create no outreach todo. Repeating todo creation
+for the same source reuses the original task, even if completed; newer evidence
+updates an existing open Jev task. Existing manual and workflow todos remain
+under your control, including when a later assessment recommends no outreach.
+
+```bash
+pigeon ai status
+pigeon ai assess person jane-doe
+pigeon ai assess note 2026-08-24-acme-kickoff
+pigeon ai todo jane-doe
+```
+
+REST: `GET|PATCH /api/ai/settings` (patch `{ "productContext": "…" }`),
+`POST /api/people/:id/assess`, `POST /api/notes/:id/assess`, and
+`POST /api/people/:id/assessment-todo`. MCP exposes `pigeon_ai_settings`,
+`pigeon_assess`, and `pigeon_assessment_todo`. These use the same core as the UI.
+
 ## Getting data in and out
 
 Nothing here is a lock-in format, and export is a first-class command rather
@@ -269,7 +318,7 @@ friends are all understood, and companies referenced by name are created.
 ```bash
 npm run dev          # API on :4477 against your default vault
 npm run dev:web      # Vite on :4478, proxying /api to :4477
-npm test             # 48 tests over the core, the file format and the REST API
+npm test             # core, file format, REST, CLI, MCP and mocked Jev checks
 npm run typecheck
 ```
 

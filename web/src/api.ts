@@ -1,4 +1,8 @@
 /** Thin fetch wrapper over the local REST API. Every call is same-origin. */
+import type { Assessment } from '../../src/core/assessment-types';
+export type { Assessment } from '../../src/core/assessment-types';
+export { recommendedAction } from '../../src/core/assessment-types';
+export interface AiStatus { configured: boolean; model: string; productContext: string }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -32,6 +36,10 @@ const qs = (params: Record<string, unknown> = {}): string => {
 };
 
 export const api = {
+  aiSettings: () => request<AiStatus>('/ai/settings'),
+  saveAiSettings: (productContext: string) => request<AiStatus>('/ai/settings', { method: 'PATCH', body: JSON.stringify({ productContext }) }),
+  assess: (kind: 'person' | 'note', id: string) => request<Assessment>(`/${kind === 'person' ? 'people' : 'notes'}/${encodeURIComponent(id)}/assess`, { method: 'POST', body: '{}' }),
+  assessmentTodo: (id: string) => request<Todo>(`/people/${encodeURIComponent(id)}/assessment-todo`, { method: 'POST', body: '{}' }),
   vaults: () => request<VaultSummary[]>('/vaults'),
   createVault: (input: { name: string; path: string; currency?: string }) =>
     request<VaultSummary>('/vaults', { method: 'POST', body: JSON.stringify(input) }),
@@ -111,6 +119,7 @@ export interface Company {
 }
 
 export interface Person {
+  assessment?: Assessment; assessmentStale?: boolean;
   id: string; name: string; companyId?: string; title?: string; email?: string; phone?: string;
   linkedin?: string; boardId?: string; stage?: string; stageCompletedAt?: string; workflowExcluded?: boolean; location?: string; owner?: string; description?: string;
   tags?: string[]; createdAt: string; updatedAt: string;
@@ -131,6 +140,7 @@ export interface Todo {
 }
 
 export interface Note {
+  assessment?: Assessment; assessmentStale?: boolean;
   id: string; title: string; date: string; type?: string; companyId?: string; dealId?: string;
   attendees?: string[]; tags?: string[]; path: string; body?: string; createdAt: string; updatedAt: string;
 }

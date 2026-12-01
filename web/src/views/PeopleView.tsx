@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, type Company, type Person } from '../api';
+import { api, recommendedAction, type Company, type Person } from '../api';
 import { Empty } from '../components/Drawer';
+import { AssessmentBadge, BulkAssessment, actionLabels } from '../components/Assessment';
 import { Monogram, PigeonWaiting } from '../components/Pigeon';
 import { TagFilter, TagList } from '../components/Tag';
 import { relativeDay } from '../lib';
@@ -40,6 +41,7 @@ export function PeopleView({ onSelect, notify, refresh, version }: ViewProps) {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [shown, setShown] = useState<Attribute[]>(['title', 'location']);
   const [addOpen, setAddOpen] = useState(false);
+  const [action, setAction] = useState('');
 
   useEffect(() => {
     Promise.all([api.people(), api.companies()])
@@ -74,6 +76,7 @@ export function PeopleView({ onSelect, notify, refresh, version }: ViewProps) {
         .join(' ')
         .toLowerCase();
       return (!needle || haystack.includes(needle))
+        && (!action || (action === 'unassessed' ? !person.assessment : person.assessment && recommendedAction(person.assessment) === action))
         && (!location || personLocation === location)
         && (!selectedTags.length || selectedTags.some((tag) => person.tags?.includes(tag)));
     });
@@ -86,7 +89,7 @@ export function PeopleView({ onSelect, notify, refresh, version }: ViewProps) {
       const bv = sort === 'name' ? b.name : valueFor(b, field, companies);
       return (av || '\uffff').localeCompare(bv || '\uffff') || a.name.localeCompare(b.name);
     });
-  }, [people, companies, query, location, selectedTags, sort]);
+  }, [people, companies, query, location, selectedTags, sort, action]);
 
   const studios = useMemo(() => {
     const map = new Map<string, Person[]>();
@@ -170,8 +173,14 @@ export function PeopleView({ onSelect, notify, refresh, version }: ViewProps) {
         </button>
 
         <span className="people-result-count">{filtered.length} shown</span>
+        <select className="control-select" value={action} onChange={(event) => setAction(event.target.value)} aria-label="Filter by Jev next action">
+          <option value="">All next actions</option><option value="unassessed">Not assessed</option>
+          {Object.entries(actionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
         <TagFilter tags={tags} value={selectedTags} onChange={setSelectedTags} multiple />
       </div>
+
+      <BulkAssessment people={filtered} refresh={refresh} />
 
       {addOpen && (
         <AddPersonForm
@@ -199,6 +208,7 @@ export function PeopleView({ onSelect, notify, refresh, version }: ViewProps) {
               <Monogram name={person.name} id={person.id} size="sm" />
               <span className="person-main">
                 <span className="person-name">{person.name}</span>
+                <AssessmentBadge assessment={person.assessment} />
                 <TagList tags={person.tags} className="person-tag-list" />
               </span>
               <PersonAttributes
@@ -230,6 +240,7 @@ export function PeopleView({ onSelect, notify, refresh, version }: ViewProps) {
                     <Monogram name={person.name} id={person.id} size="sm" />
                     <span className="person-main">
                       <span className="person-name">{person.name}</span>
+                      <AssessmentBadge assessment={person.assessment} />
                       <TagList tags={person.tags} className="person-tag-list" />
                     </span>
                     <PersonAttributes person={person} shown={shown.filter((field) => field !== 'company')} companies={companies} />

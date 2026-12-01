@@ -25,6 +25,8 @@ import {
   type ListFilter,
 } from '../core/query.js';
 import { exportBundle, exportTable, importRows, parseCsv, type ExportTable } from '../core/export.js';
+import { z } from 'zod';
+import { aiStatus, assess, assessmentIsStale, createAssessmentTodo, type JevOptions } from '../core/assessment.js';
 
 export interface ServerOptions {
   vault: string;
@@ -148,7 +150,7 @@ function isLoopback(req: Request): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-export function createApp(vaultPath: string, options: { persistVaultSelection?: boolean } = {}) {
+export function createApp(vaultPath: string, options: { persistVaultSelection?: boolean; jev?: JevOptions } = {}) {
   const app = express();
   const persistVaultSelection = options.persistVaultSelection !== false;
   let activeVaultPath = resolve(expandHome(vaultPath));
@@ -172,9 +174,9 @@ export function createApp(vaultPath: string, options: { persistVaultSelection?: 
 
   const wrap =
     (handler: (req: Request, res: Response, v: Vault) => unknown) =>
-    (req: Request, res: Response, next: NextFunction) => {
+    async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const result = handler(req, res, withVault(req));
+        const result = await handler(req, res, withVault(req));
         if (result !== undefined && !res.headersSent) res.json(result);
       } catch (err) {
         next(err);
@@ -236,6 +238,7 @@ export function createApp(vaultPath: string, options: { persistVaultSelection?: 
         'GET|POST /api/todos', 'GET|PATCH|DELETE /api/todos/:id', 'POST /api/todos/:id/toggle',
         'GET|POST /api/notes', 'GET|PATCH|DELETE /api/notes/:id', 'POST /api/notes/:id/append',
         'GET /api/activity', 'GET /api/export/:table', 'POST /api/import/:table',
+        'GET|PATCH /api/ai/settings', 'POST /api/people/:id/assess', 'POST /api/people/:id/assessment-todo', 'POST /api/notes/:id/assess',
       ],
     });
   });
@@ -281,6 +284,16 @@ export function createApp(vaultPath: string, options: { persistVaultSelection?: 
   });
 
   api.get('/config', wrap((_req, _res, v) => v.config));
+  api.get('/ai/settings', wrap((_req, _res, v) => aiStatus(v, options.jev)));
+  api.patch('/ai/settings', wrap((req, _res, v) => {
+    const parsed = z.object({ productContext: z.string().trim().max(6000) }).strict().safeParse(req.body);
+    if (!parsed.success) throw new VaultError('Provide productContext as text, up to 6,000 characters.', 'BAD_INPUT');
+    v.setConfig({ ai: parsed.data });
+    return aiStatus(v, options.jev);
+  }));
+  api.post('/people/:id/assess', wrap((req, _res, v) => assess(v, 'person', req.params.id, options.jev)));
+  api.post('/notes/:id/assess', wrap((req, _res, v) => assess(v, 'note', req.params.id, options.jev)));
+  api.post('/people/:id/assessment-todo', wrap((req, _res, v) => createAssessmentTodo(v, req.params.id)));
   api.get('/revision', manage(() => ({ vault: activeVaultPath, revision: vaultRevision(activeVaultPath) })));
   api.patch('/config', wrap((req, _res, v) => v.setConfig(req.body)));
   api.get('/stats', wrap((_req, _res, v) => stats(v)));
@@ -302,7 +315,10 @@ export function createApp(vaultPath: string, options: { persistVaultSelection?: 
   // people
   api.get('/people', wrap((req, _res, v) => listPeople(v, parseFilter(req.query as Record<string, unknown>))));
   api.post('/people', wrap((req, res, v) => { res.status(201); return v.createPerson(req.body, { createCompany: true }); }));
-  api.get('/people/:id', wrap((req, _res, v) => expandPerson(v, v.requirePerson(req.params.id))));
+  api.get('/people/:id', wrap((req, _res, v) => {
+    const person = v.requirePerson(req.params.id);
+    return { ...expandPerson(v, person), assessmentStale: assessmentIsStale(v, 'person', person.id, person.assessment) };
+  }));
   api.patch('/people/:id', wrap((req, _res, v) => v.updatePerson(req.params.id, req.body, { createCompany: true })));
   api.post('/people/:id/board', wrap((req, _res, v) => v.movePersonBoard(req.params.id, String(req.body?.boardId ?? ''))));
   api.post('/people/:id/board/remove', wrap((req, _res, v) => v.removePersonFromWorkflow(req.params.id)));
@@ -336,7 +352,10 @@ export function createApp(vaultPath: string, options: { persistVaultSelection?: 
   // notes
   api.get('/notes', wrap((req, _res, v) => listNotes(v, parseFilter(req.query as Record<string, unknown>))));
   api.post('/notes', wrap((req, res, v) => { res.status(201); return v.createNote(req.body, { createCompany: true }); }));
-  api.get('/notes/:id', wrap((req, _res, v) => v.requireNote(req.params.id)));
+  api.get('/notes/:id', wrap((req, _res, v) => {
+    const note = v.requireNote(req.params.id);
+    return { ...note, assessmentStale: assessmentIsStale(v, 'note', note.id, note.assessment) };
+  }));
   api.patch('/notes/:id', wrap((req, _res, v) => v.updateNote(req.params.id, req.body)));
   api.post('/notes/:id/append', wrap((req, _res, v) => v.appendNote(req.params.id, typeof req.body === 'string' ? req.body : req.body.markdown)));
   api.delete('/notes/:id', wrap((req, _res, v) => v.deleteNote(req.params.id)));

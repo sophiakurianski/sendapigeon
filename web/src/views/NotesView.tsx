@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Company, type Note, type Person } from '../api';
 import { Empty } from '../components/Drawer';
+import { AssessmentBadge } from '../components/Assessment';
 import { PigeonWaiting } from '../components/Pigeon';
 import { TagFilter, TagList } from '../components/Tag';
 import { shortDate } from '../lib';
@@ -106,6 +107,7 @@ export function NotesView({ onSelect, notify, version }: ViewProps) {
                   <button className="row" key={note.id} onClick={() => onSelect({ kind: 'note', id: note.id })}>
                     <span className="row-main">
                       <span className="row-title">{note.title}</span>
+                      <AssessmentBadge assessment={note.assessment} />
                       <span className="row-sub">{context.filter(Boolean).join(' · ')}</span>
                       <TagList tags={note.tags} className="note-tag-list" />
                     </span>

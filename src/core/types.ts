@@ -6,6 +6,7 @@
  * diff, grep, hand-edit and import into anything else.
  */
 
+import type { Assessment, AiSettings } from './assessment-types.js';
 export type EntityKind = 'company' | 'person' | 'deal' | 'todo' | 'note';
 
 export interface BaseRecord {
@@ -33,6 +34,7 @@ export interface Company extends BaseRecord {
 }
 
 export interface Person extends BaseRecord {
+  assessment?: Assessment;
   name: string;
   /** Company id. People live under a company. */
   companyId?: string;
@@ -98,6 +100,7 @@ export interface Todo extends BaseRecord {
 
 /** Notes are markdown files; this is the frontmatter plus derived fields. */
 export interface Note {
+  assessment?: Assessment;
   id: string;
   title: string;
   /** YYYY-MM-DD */
@@ -131,6 +134,7 @@ export interface PeopleBoardTemplate {
 }
 
 export interface VaultConfig {
+  ai?: AiSettings;
   version: number;
   name: string;
   currency: string;

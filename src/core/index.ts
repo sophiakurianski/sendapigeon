@@ -1,4 +1,6 @@
 export * from './types.js';
+export * from './assessment-types.js';
+export * from './assessment.js';
 export * from './config.js';
 export * from './ids.js';
 export * from './jsonl.js';

@@ -19,6 +19,7 @@ import {
   stats,
 } from '../core/query.js';
 import { exportTable, type ExportTable } from '../core/export.js';
+import { assess, aiStatus, createAssessmentTodo } from '../core/assessment.js';
 
 /**
  * MCP surface. Tools mirror the CLI one-for-one and always return JSON so an
@@ -74,7 +75,7 @@ export function buildServer(vaultPath: string): McpServer {
   ) => {
     server.tool(name, description, shape, async (args: any) => {
       try {
-        return result(handler(args, open()));
+        return result(await handler(args, open()));
       } catch (err) {
         return errorResult(err);
       }
@@ -82,6 +83,11 @@ export function buildServer(vaultPath: string): McpServer {
   };
 
   // ------------------------------------------------------------- orientation
+  tool('pigeon_ai_settings', 'Check Jev availability and the product context used for sales assessments. API keys are never returned.', {}, (_a, v) => aiStatus(v));
+  tool('pigeon_assess', 'Send a person’s linked business context or a conversation note to TypeSafe Jev and save buyer intent, product fit, vibe, pursuit and next-action ratings.',
+    { kind: z.enum(['person', 'note']), id: z.string() }, (a, v) => assess(v, a.kind, a.id));
+  tool('pigeon_assessment_todo', 'Create or reuse a todo from a current person assessment. Uncertain decisions create review tasks; pass/do-not-contact decisions create no outreach.',
+    { person: z.string() }, (a, v) => createAssessmentTodo(v, a.person));
 
   tool('pigeon_stats', 'Pipeline and workload summary: deal counts and value by status, open/overdue todos, record counts.', {}, (_a, v) => stats(v));
 
